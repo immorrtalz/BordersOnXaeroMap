@@ -4,7 +4,7 @@ import java.util.Map;
 
 import net.minecraft.network.chat.Component;
 
-public class ZonePalette
+public class ColorTools
 {
 	public enum Color
 	{
@@ -56,9 +56,11 @@ public class ZonePalette
 	private final static int LABEL_OPACITY = 0xFF;
 	private final static int LABEL_WHITE_ADD = 0x20;
 
+	public static int getColor(Color color) { return COLORS.get(color); }
+
 	public static int getColor(Color color, ColorPurpose colorPurpose)
 	{
-		int baseColor = COLORS.get(color);
+		int baseColor = getColor(color);
 
 		switch (colorPurpose)
 		{
@@ -72,22 +74,48 @@ public class ZonePalette
 	public static int getNextColor(Color currentColor, ColorPurpose colorPurpose)
 		{ return getColor(COLORS.keySet().stream().toList().get(getNextColorIndex(currentColor)), colorPurpose); }
 
+	public static Color getRandomColor() { return COLORS.keySet().stream().toList().get((int)(Math.random() * COLORS.size())); }
+
 	public static Component getColorName(Color color) { return Component.translatable("borders_on_xaero_map.color." + color.name().toLowerCase()); }
 
-	private static int withAlpha(int color, int alpha) { return alpha << 24 | color & 0xFFFFFF; }
+	public static int withAlpha(int color, int alpha) { return alpha << 24 | color & 0xFFFFFF; }
+	public static int withAlpha(Color color, int alpha) { return withAlpha(getColor(color), alpha); }
+
+	public static int getAlpha(int color) { return (color >>> 24) & 0xFF; }
 	private static int stripAlpha(int color) { return color & 0xFFFFFF; }
 
 	private static int getNextColorIndex(Color color) { return (color.ordinal() + 1) % COLORS.size(); }
 
-	// blends the color toward white by `amount`/255, per channel, clamped
-	private static int blendWhite(int color, int amount)
+	/** Blends the `color` toward white by `whiteAmount`/255, per channel, clamped */
+	private static int blendWhite(int color, int whiteAmount)
 	{
-		int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
-
-		r = Math.min(255, r + amount);
-		g = Math.min(255, g + amount);
-		b = Math.min(255, b + amount);
+		int r = Math.min(255, ((color >> 16) & 0xFF) + whiteAmount);
+		int g = Math.min(255, ((color >> 8) & 0xFF) + whiteAmount);
+		int b = Math.min(255, (color & 0xFF) + whiteAmount);
 
 		return (r << 16) | (g << 8) | b;
 	}
+
+	/** Alpha-compositing "top" over "bottom", like stacking two layers in a graphic editor */
+	public static int blendOver(int top, int bottom)
+	{
+		int topA = (top >>> 24) & 0xFF, bottomA = (bottom >>> 24) & 0xFF;
+		int topR = (top >> 16) & 0xFF, topG = (top >> 8) & 0xFF, topB = top & 0xFF;
+		int bottomR = (bottom >> 16) & 0xFF, bottomG = (bottom >> 8) & 0xFF, bottomB = bottom & 0xFF;
+
+		double topAlpha = topA / 255.0, bottomAlpha = bottomA / 255.0;
+		double outAlpha = topAlpha + bottomAlpha * (1 - topAlpha);
+
+		// Fully transparent result
+		if (outAlpha <= 0) return 0;
+
+		int outA = (int)Math.round(outAlpha * 255);
+		int outR = (int)Math.round((topR * topAlpha + bottomR * bottomAlpha * (1 - topAlpha)) / outAlpha);
+		int outG = (int)Math.round((topG * topAlpha + bottomG * bottomAlpha * (1 - topAlpha)) / outAlpha);
+		int outB = (int)Math.round((topB * topAlpha + bottomB * bottomAlpha * (1 - topAlpha)) / outAlpha);
+
+		return (outA << 24) | (outR << 16) | (outG << 8) | outB;
+	}
+
+	public static int blendOver(Color top, Color bottom) { return blendOver(getColor(top), getColor(bottom)); }
 }

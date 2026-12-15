@@ -32,7 +32,7 @@ A simple addon for the [Xaero's World Map](https://modrinth.com/mod/xaeros-world
 - [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) (client-only)
 
 ## 📫 Contacts
-If you have any questions or suggestions, you could open an issue on [GitHub](https://github.com/immorrtalz/BordersOnXaeroMap/issues) or contact me in [Discord (`@immorrtalz`)](https://discord.com/users/600372174926381057) or [Telegram (`@immorrtalz`)](https://t.me/immorrtalz)
+If you are experiencing any problems or have suggestions, feel free to open an issue on [GitHub](https://github.com/immorrtalz/BordersOnXaeroMap/issues)
 
 ## ⚖️ License
 Except where otherwise stated, the content of this repository is provided under the [GNU GPLv3 license](https://www.gnu.org/licenses/gpl-3.0.html).

@@ -6,16 +6,18 @@ import java.util.Set;
 
 import com.google.gson.Gson;
 import com.immorrtalz.bordersonxaeromap.common.Zone;
-import com.immorrtalz.bordersonxaeromap.common.ZonePalette.Color;
+import com.immorrtalz.bordersonxaeromap.common.ColorTools.Color;
+import com.immorrtalz.bordersonxaeromap.events.S2CZonesSyncEventData;
 import com.immorrtalz.bordersonxaeromap.common.ZonePrivacyType;
-import com.immorrtalz.bordersonxaeromap.events.data.S2CZonesSyncEventData;
+import com.immorrtalz.bordersonxaeromap.common.ZoneShapeType;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.event.lifecycle.FMLDedicatedServerSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public class BordersOnXaeroMapServer
@@ -24,35 +26,102 @@ public class BordersOnXaeroMapServer
 	private static List<Zone> allZones = new ArrayList<>();
 
 	public BordersOnXaeroMapServer() {}
-	
+
 	public static void init(IEventBus modEventBus)
 	{
 		gson = new Gson();
-		modEventBus.addListener(BordersOnXaeroMapServer::onServerSetup);
+
+		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapServer::onServerStarting);
+		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapServer::onServerStopping);
+		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapServer::onClientConnectedToServer);
+	}
+
+	static void onServerStarting(ServerStartingEvent event)
+	{
+		allZones = new ArrayList<>();
 
 		allZones.add(new Zone(2, "minecraft:overworld",
-			"Some test zone", "63643417-01ac-44e0-9fbd-7032213c2eb3", ZonePrivacyType.PRIVATE,
+			"Some chunky zone", "63643417-01ac-44e0-9fbd-7032213c2eb3", ZoneShapeType.CHUNKS, ZonePrivacyType.PRIVATE,
 			Color.PURPLE, Color.PURPLE,
 			Set.of(ChunkPos.asLong(0, 0), ChunkPos.asLong(1, 0), ChunkPos.asLong(0, 1), ChunkPos.asLong(0, 2), ChunkPos.asLong(-1, 4))));
+
+		allZones.add(new Zone(5, "minecraft:overworld",
+			"Black", "63643417-01ac-44e0-9fbd-7032213c2eb3", ZoneShapeType.CHUNKS, ZonePrivacyType.PRIVATE,
+			Color.WHITE, Color.WHITE,
+			Set.of(ChunkPos.asLong(-2, 2), ChunkPos.asLong(-3, 2), ChunkPos.asLong(-4, 1))));
+
+		allZones.add(new Zone(3, "minecraft:overworld",
+			"meow~", "63643417-01ac-44e0-9fbd-7032213c2eb3", ZoneShapeType.CHUNKS, ZonePrivacyType.PRIVATE,
+			Color.LIME, Color.LIME,
+			Set.of(ChunkPos.asLong(0, -2), ChunkPos.asLong(1, -3))));
+
+		allZones.add(new Zone(1, "minecraft:the_nether",
+			"devil meow~", "63643417-01ac-44e0-9fbd-7032213c2eb3", ZoneShapeType.CHUNKS, ZonePrivacyType.PRIVATE,
+			Color.BLACK, Color.LIGHT_BLUE,
+			Set.of(ChunkPos.asLong(1, -1), ChunkPos.asLong(2, -3))));
+
+		allZones.add(new Zone(6, "minecraft:the_end",
+			"end meow~", "63643417-01ac-44e0-9fbd-7032213c2eb3", ZoneShapeType.CHUNKS, ZonePrivacyType.PRIVATE,
+			Color.YELLOW, Color.BROWN,
+			Set.of(ChunkPos.asLong(-3, 0), ChunkPos.asLong(-2, 0))));
+
+		/* Zone vectorZone = new Zone(4, "minecraft:overworld",
+			"Some vectorized zone", "63643417-01ac-44e0-9fbd-7032213c2eb3", ZoneShapeType.VECTOR, ZonePrivacyType.PRIVATE,
+			Color.RED, Color.RED, Set.of());
+
+		vectorZone.addVectorPart(List.of(
+			Zone.getPointAsLong(48, 32),
+			Zone.getPointAsLong(64, 48),
+			Zone.getPointAsLong(56, 72),
+			Zone.getPointAsLong(40, 80)));
+
+		vectorZone.addVectorPart(List.of(
+			Zone.getPointAsLong(80, 32),
+			Zone.getPointAsLong(96, 48),
+			Zone.getPointAsLong(88, 72),
+			Zone.getPointAsLong(72, 80)));
+
+		allZones.add(vectorZone); */
+
+		allZones.add(new Zone(12, "minecraft:overworld",
+			"Zone of another player", "12345678-1234-1234-1234-123456789012", ZoneShapeType.CHUNKS, ZonePrivacyType.PRIVATE,
+			Color.RED, Color.RED,
+			Set.of(ChunkPos.asLong(-3, -2), ChunkPos.asLong(-3, -3), ChunkPos.asLong(-4, -3))));
+
+		BordersOnXaeroMap.LOGGER.info("BordersOnXaeroMap server initialized");
 	}
 
-	static void onServerSetup(FMLDedicatedServerSetupEvent event)
-	{
-		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapServer::onClientConnectedToServer);
-
-		BordersOnXaeroMap.LOGGER.info("BordersOnXaeroMap server initialized.");
-	}
+	static void onServerStopping(ServerStoppingEvent event) { allZones.clear(); }
 
 	static void onClientConnectedToServer(PlayerEvent.PlayerLoggedInEvent event)
 	{
 		ServerPlayer serverPlayer = (ServerPlayer)event.getEntity();
 
 		String zonesJson = gson.toJson(getAllZones());
-		PacketDistributor.sendToPlayer(serverPlayer, new S2CZonesSyncEventData(false, zonesJson));
+		PacketDistributor.sendToPlayer(serverPlayer, new S2CZonesSyncEventData(false, false, zonesJson));
 
-		BordersOnXaeroMap.LOGGER.info("Player {} joined a server, sent all zones sync.", serverPlayer.getUUID().toString());
+		BordersOnXaeroMap.LOGGER.info("Player {} joined a server, sent world identity + all zones sync.", serverPlayer.getUUID().toString());
 	}
 
 	public static List<Zone> getAllZones() { return allZones; }
 	public static void setAllZones(List<Zone> allZones) { BordersOnXaeroMapServer.allZones = allZones; }
+
+	public static void addZone(Zone newZone)
+	{
+		allZones.add(newZone);
+		BordersOnXaeroMap.LOGGER.info("Created a new zone: {}", newZone);
+	}
+
+	public static void editZone(Zone editedZone)
+	{
+		allZones.removeIf(existingZone -> existingZone.getId() == editedZone.getId());
+		allZones.add(editedZone);
+		BordersOnXaeroMap.LOGGER.info("Edited a zone: {}", editedZone);
+	}
+
+	public static void deleteZone(Zone zoneToDelete)
+	{
+		allZones.removeIf(existingZone -> existingZone.getId() == zoneToDelete.getId());
+		BordersOnXaeroMap.LOGGER.info("Deleted a zone: {}", zoneToDelete);
+	}
 }

@@ -3,5 +3,6 @@ package com.immorrtalz.bordersonxaeromap.common;
 public enum ZonePrivacyType
 {
 	PUBLIC,
-	PRIVATE
+	PRIVATE,
+	LOCAL
 }
