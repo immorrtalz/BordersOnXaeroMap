@@ -2,6 +2,7 @@ package com.immorrtalz.bordersonxaeromap;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import com.google.gson.Gson;
@@ -23,9 +24,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class BordersOnXaeroMapServer
 {
 	private static Gson gson;
-	private static List<Zone> allZones = new ArrayList<>();
 
-	public BordersOnXaeroMapServer() {}
+	private static List<Zone> allZones = new ArrayList<>();
+	public static List<Zone> getAllZones() { return allZones; }
+	public static void setAllZones(List<Zone> zones) { allZones = zones; }
+
+	public static Optional<Zone> getZoneById(long zoneId, List<Zone> zones) { return zones.stream().filter(z -> z.getId() == zoneId).findFirst(); }
+	public static Optional<Zone> getZoneById(long zoneId) { return getZoneById(zoneId, allZones); }
+
+	private BordersOnXaeroMapServer() {}
 
 	public static void init(IEventBus modEventBus)
 	{
@@ -103,25 +110,27 @@ public class BordersOnXaeroMapServer
 		BordersOnXaeroMap.LOGGER.info("Player {} joined a server, sent world identity + all zones sync.", serverPlayer.getUUID().toString());
 	}
 
-	public static List<Zone> getAllZones() { return allZones; }
-	public static void setAllZones(List<Zone> allZones) { BordersOnXaeroMapServer.allZones = allZones; }
-
 	public static void addZone(Zone newZone)
 	{
 		allZones.add(newZone);
-		BordersOnXaeroMap.LOGGER.info("Created a new zone: {}", newZone);
+		BordersOnXaeroMap.LOGGER.info("Created a new zone: id={}, name={}", newZone.getId(), newZone.getName());
 	}
 
 	public static void editZone(Zone editedZone)
 	{
 		allZones.removeIf(existingZone -> existingZone.getId() == editedZone.getId());
-		allZones.add(editedZone);
-		BordersOnXaeroMap.LOGGER.info("Edited a zone: {}", editedZone);
+
+		if (editedZone.getChunkIds().size() > 0)
+		{
+			allZones.add(editedZone);
+			BordersOnXaeroMap.LOGGER.info("Edited a zone: id={}, name={}", editedZone.getId(), editedZone.getName());
+		}
+		else BordersOnXaeroMap.LOGGER.info("Deleted a zone since it has no chunks: id={}, name={}", editedZone.getId(), editedZone.getName());
 	}
 
 	public static void deleteZone(Zone zoneToDelete)
 	{
 		allZones.removeIf(existingZone -> existingZone.getId() == zoneToDelete.getId());
-		BordersOnXaeroMap.LOGGER.info("Deleted a zone: {}", zoneToDelete);
+		BordersOnXaeroMap.LOGGER.info("Deleted a zone: id={}, name={}", zoneToDelete.getId(), zoneToDelete.getName());
 	}
 }

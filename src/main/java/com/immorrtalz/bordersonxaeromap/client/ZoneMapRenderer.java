@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import org.joml.Matrix4f;
+import org.joml.Vector2i;
 
 import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMapClient;
 import com.immorrtalz.bordersonxaeromap.common.ColorTools;
@@ -450,17 +451,22 @@ public class ZoneMapRenderer
 	{
 		if (!BordersOnXaeroMapClient.isInDrawingMode()) return;
 
-		Long selectedZoneId = ZoneMapInteractions.getSelectedZoneId();
-		Zone drawingZone = selectedZoneId == null ? null : BordersOnXaeroMapClient.getAllZones().stream().filter(z -> z.getId() == selectedZoneId).findFirst().orElse(null);
-
+		Zone drawingZone = BordersOnXaeroMapClient.getZoneById(ZoneMapInteractions.getSelectedZoneId()).orElse(null);
 		VertexConsumer vc = guiGraphics.bufferSource().getBuffer(RenderType.gui());
 		Matrix4f m = guiGraphics.pose().last().pose();
 
-		final int deleteColor = ColorTools.withAlpha(Color.RED, (int)(255 * 0.5));
-		final int previewFillColor = drawingZone == null ? deleteColor : ColorTools.getColor(drawingZone.getFillColor());
+		int previewFillColor = drawingZone == null ? ColorTools.withAlpha(Color.RED, (int)(255 * 0.5)) : ColorTools.getColor(drawingZone.getFillColor());
 
 		for (PendingChunkUpdate PendingChunkUpdate : BordersOnXaeroMapClient.getPendingChunkUpdates())
-			drawDrawingChunk(vc, m, camX, camZ, PendingChunkUpdate.chunkId, PendingChunkUpdate.newZoneId == null ? deleteColor : previewFillColor);
+			drawDrawingChunk(vc, m, camX, camZ, PendingChunkUpdate.chunkId, PendingChunkUpdate.newZoneId == null ? ColorTools.withAlpha(Color.RED, (int)(255 * 0.5)) : previewFillColor);
+
+		final Zone newZoneBeingDrawn = BordersOnXaeroMapClient.getNewZoneBeingDrawn();
+
+		if (newZoneBeingDrawn != null)
+		{
+			for (long chunkId : newZoneBeingDrawn.getChunkIds())
+				drawDrawingChunk(vc, m, camX, camZ, chunkId, ColorTools.getColor(newZoneBeingDrawn.getFillColor()));
+		}
 
 		guiGraphics.flush();
 	}

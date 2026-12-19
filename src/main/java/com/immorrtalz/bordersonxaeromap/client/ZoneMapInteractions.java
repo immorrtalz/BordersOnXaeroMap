@@ -18,6 +18,7 @@ import com.immorrtalz.bordersonxaeromap.common.ZoneShapeType;
 
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -48,34 +49,67 @@ public class ZoneMapInteractions
 
 		if (BordersOnXaeroMapClient.isInDrawingMode())
 		{
-			if (!isInDrawingClick) bordersonxaeromap$handleDrawingModeMousePressed(event, mapScreen, mouseX, mouseY);
+			if (isInDrawingClick) onMouseReleased(event.getScreen(), eventButton);
+			else handleDrawingModeMousePressed(event, mapScreen, mouseX, mouseY);
 			return;
 		}
 
 		// Clicked a button or something else, not the map
 		if (mapScreen.getChildAt(mouseX, mouseY).isPresent()) return;
 
-		Zone clickedZone = ZoneMapRenderer.getZoneAtPoint(mouseX, mouseY);
+		Zone zoneUnderMouse = ZoneMapRenderer.getZoneAtPoint(mouseX, mouseY);
 		long nowClickTime = Util.getMillis();
 
-		if (clickedZone != null)
+		if (zoneUnderMouse != null)
 		{
-			final boolean isDoubleClick = clickedZone.getId() == lastClickedZoneId && nowClickTime - lastClickTime <= DOUBLE_CLICK_INTERVAL;
+			final boolean isDoubleClick = zoneUnderMouse.getId() == lastClickedZoneId && nowClickTime - lastClickTime <= DOUBLE_CLICK_INTERVAL;
 
-			if (isDoubleClick && isZoneOwner(clickedZone))
+			if (isDoubleClick && isZoneOwner(zoneUnderMouse))
 			{
 				lastClickedZoneId = Long.MIN_VALUE;
 				event.setCanceled(true); // Xaero shouldn't handle the second click
-				Minecraft.getInstance().setScreen(new ZoneEditScreen(mapScreen, clickedZone, true, BordersOnXaeroMapClient::applyZoneEdit));
+				Minecraft.getInstance().setScreen(new ZoneEditScreen(mapScreen, zoneUnderMouse, true, BordersOnXaeroMapClient::applyZoneEdit));
 				return;
 			}
 		}
 
 		lastClickTime = nowClickTime;
-		lastClickedZoneId = clickedZone != null ? clickedZone.getId() : Long.MIN_VALUE;
+		lastClickedZoneId = zoneUnderMouse != null ? zoneUnderMouse.getId() : Long.MIN_VALUE;
 	}
 
-	private static void bordersonxaeromap$handleDrawingModeMousePressed(ScreenEvent.MouseButtonPressed.Pre event, GuiMap mapScreen, double mouseX, double mouseY)
+	public static void onMouseDragged(ScreenEvent.MouseDragged.Pre event)
+	{
+		int eventButton = event.getMouseButton();
+
+		if (!BordersOnXaeroMapClient.isInDrawingMode() || !(event.getScreen() instanceof GuiMap) || (eventButton != LMB && eventButton != RMB) || GuiMap.hiddenUI)
+			return;
+
+		event.setCanceled(true);
+		handleChunk(event.getMouseX(), event.getMouseY(), eventButton, true);
+	}
+
+	public static void onMouseReleased(ScreenEvent.MouseButtonReleased.Pre event) { onMouseReleased(event.getScreen(), event.getButton()); }
+
+	private static void onMouseReleased(Screen screen, int button)
+	{
+		if (!BordersOnXaeroMapClient.isInDrawingMode() || !(screen instanceof GuiMap) || (button != LMB && button != RMB) || GuiMap.hiddenUI)
+			return;
+
+		@Nullable Zone newZoneBeingDrawn = BordersOnXaeroMapClient.getNewZoneBeingDrawn();
+
+		if (newZoneBeingDrawn == null) BordersOnXaeroMapClient.applyPendingChunkUpdates();
+		else BordersOnXaeroMapClient.createZone(newZoneBeingDrawn);
+
+		isInDrawingClick = false;
+	}
+
+	/* public static void onKeyPressed(ScreenEvent.KeyPressed.Pre event)
+	{
+		if (!(event.getScreen() instanceof GuiMap) || !BordersOnXaeroMapClient.isInDrawingMode()) return;
+		event.setCanceled(true);
+	} */
+
+	private static void handleDrawingModeMousePressed(ScreenEvent.MouseButtonPressed.Pre event, GuiMap mapScreen, double mouseX, double mouseY)
 	{
 		if (mapScreen.getChildAt(mouseX, mouseY).isPresent())
 		{
@@ -87,56 +121,28 @@ public class ZoneMapInteractions
 		if (eventButton != LMB && eventButton != RMB) return;
 
 		event.setCanceled(true);
-
-		final @Nullable Zone clickedZone = ZoneMapRenderer.getZoneAtPoint(mouseX, mouseY);
-		selectedZoneId = clickedZone != null && isZoneOwner(clickedZone) ? clickedZone.getId() : null;
-		handleChunk(mouseX, mouseY, eventButton, true);
+		handleChunk(mouseX, mouseY, eventButton, false);
 	}
 
-	public static void onMouseDragged(ScreenEvent.MouseDragged.Pre event)
+	public static void handleChunk(double mouseX, double mouseY, int eventButton, boolean isDragging)
 	{
-		int eventButton = event.getMouseButton();
+		final @Nullable Zone zoneUnderMouse = ZoneMapRenderer.getZoneAtPoint(mouseX, mouseY);
+		if (zoneUnderMouse != null && !isZoneOwner(zoneUnderMouse)) return;
 
-		if (!BordersOnXaeroMapClient.isInDrawingMode() || !(event.getScreen() instanceof GuiMap) || (eventButton != LMB && eventButton != RMB) || GuiMap.hiddenUI)
-			return;
+		if (!isDragging)
+			selectedZoneId = eventButton == LMB && zoneUnderMouse != null && isZoneOwner(zoneUnderMouse) ? zoneUnderMouse.getId() : null;
 
-		event.setCanceled(true);
-		handleChunk(event.getMouseX(), event.getMouseY(), eventButton, false);
-	}
+		final Zone selectedZone = BordersOnXaeroMapClient.getZoneById(selectedZoneId).orElse(null);
 
-	public static void onMouseReleased(ScreenEvent.MouseButtonReleased.Pre event)
-	{
-		if (!BordersOnXaeroMapClient.isInDrawingMode() || !(event.getScreen() instanceof GuiMap) || (event.getButton() != LMB && event.getButton() != RMB) || GuiMap.hiddenUI)
-			return;
-
-		event.setCanceled(true);
-		BordersOnXaeroMapClient.applyPendingChunkUpdates();
-		isInDrawingClick = false;
-	}
-
-	public static void onKeyPressed(ScreenEvent.KeyPressed.Pre event)
-	{
-		if (!(event.getScreen() instanceof GuiMap) || !BordersOnXaeroMapClient.isInDrawingMode()) return;
-		event.setCanceled(true);
-	}
-
-	public static void handleChunk(double mouseX, double mouseY, int eventButton, boolean fromPressMouseButton)
-	{
-		final @Nullable Zone clickedZone = ZoneMapRenderer.getZoneAtPoint(mouseX, mouseY);
-		if (clickedZone != null && !isZoneOwner(clickedZone)) return;
-
-		final Zone selectedZone = selectedZoneId == null ? null : BordersOnXaeroMapClient.getAllZones().stream().filter(z -> z.getId() == selectedZoneId).findFirst().orElse(null);
-
-		final ChunkPos chunk = ZoneMapRenderer.guiToChunk(mouseX, mouseY);
-		final long chunkId = ChunkPos.asLong(chunk.x, chunk.z);
-		final boolean isChunkAlreadyPending = BordersOnXaeroMapClient.getPendingChunkUpdates().stream().anyMatch(c -> c.chunkId == chunkId);
-		final Long oldZoneId = clickedZone == null ? null : clickedZone.getId();
+		final ChunkPos chunkUnderMouse = ZoneMapRenderer.guiToChunk(mouseX, mouseY);
+		final long chunkUnderMouseId = ChunkPos.asLong(chunkUnderMouse.x, chunkUnderMouse.z);
+		final boolean isChunkAlreadyPending = BordersOnXaeroMapClient.getPendingChunkUpdates().stream().anyMatch(c -> c.chunkId == chunkUnderMouseId);
+		final Long zoneUnderMouseId = zoneUnderMouse == null ? null : zoneUnderMouse.getId();
 
 		if (eventButton == LMB)
 		{
-			if (selectedZone == null && clickedZone == null && fromPressMouseButton)
+			if (selectedZone == null && zoneUnderMouse == null && !isDragging)
 			{
-				BordersOnXaeroMapClient.isCreatingNewZone = true;
 				Color randomColor = ColorTools.getRandomColor();
 
 				Zone zone = new Zone(
@@ -148,22 +154,22 @@ public class ZoneMapInteractions
 					ZonePrivacyType.PRIVATE,
 					randomColor,
 					randomColor,
-					Set.of(chunkId));
+					Set.of(chunkUnderMouseId));
 
-				BordersOnXaeroMapClient.createZone(zone, false);
-
+				BordersOnXaeroMapClient.setNewZoneBeingDrawn(zone);
 				selectedZoneId = zone.getId();
 			}
-			else if (selectedZone != null && !selectedZone.hasChunkId(chunkId) && !isChunkAlreadyPending)
-				BordersOnXaeroMapClient.addPendingChunk(chunkId, oldZoneId, selectedZone.getId());
-		}
-		else if (clickedZone != null && !isChunkAlreadyPending)
-			BordersOnXaeroMapClient.addPendingChunk(chunkId, oldZoneId, null);
-	}
+			else if (selectedZone != null && !selectedZone.hasChunkId(chunkUnderMouseId) && !isChunkAlreadyPending)
+			{
+				Zone newZoneBeingDrawn = BordersOnXaeroMapClient.getNewZoneBeingDrawn();
 
-	public static void handleChunk(double mouseX, double mouseY, int eventButton)
-	{
-		handleChunk(mouseX, mouseY, eventButton, false);
+				if (newZoneBeingDrawn == null)
+					BordersOnXaeroMapClient.addPendingChunk(chunkUnderMouseId, zoneUnderMouseId, newZoneBeingDrawn == null ? selectedZone.getId() : newZoneBeingDrawn.getId());
+				else BordersOnXaeroMapClient.setNewZoneBeingDrawn(newZoneBeingDrawn.addChunkId(chunkUnderMouseId));
+			}
+		}
+		else if (zoneUnderMouse != null && !isChunkAlreadyPending)
+			BordersOnXaeroMapClient.addPendingChunk(chunkUnderMouseId, zoneUnderMouseId, null);
 	}
 
 	private static boolean isZoneOwner(@NonNull Zone zone)

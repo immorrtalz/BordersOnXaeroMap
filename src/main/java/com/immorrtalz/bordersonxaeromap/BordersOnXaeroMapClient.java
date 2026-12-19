@@ -2,6 +2,7 @@ package com.immorrtalz.bordersonxaeromap;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,7 +32,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class BordersOnXaeroMapClient
 {
 	private static Gson gson;
+
 	private static List<Zone> allZones;
+	public static List<Zone> getAllZones() { return allZones; }
+	public static void setAllZones(List<Zone> zones) { allZones = zones; }
+	public static Optional<Zone> getZoneById(Long zoneId) { return getZoneById(zoneId, allZones); }
+	public static Optional<Zone> getZoneById(Long zoneId, List<Zone> zones)
+		{ return zoneId == null ? Optional.empty() : newZoneBeingDrawn == null ? zones.stream().filter(z -> z.getId() == zoneId).findFirst() : Optional.ofNullable(newZoneBeingDrawn); }
 
 	private static UUID playerUuid;
 	public static UUID getPlayerUuid() { return playerUuid; }
@@ -49,13 +56,16 @@ public class BordersOnXaeroMapClient
 
 	private static boolean inDrawingMode = false;
 
-	public static boolean isCreatingNewZone = false;
 	private static final Set<PendingChunkUpdate> pendingChunkUpdates = new HashSet<>();
 	public static Set<PendingChunkUpdate> getPendingChunkUpdates() { return pendingChunkUpdates; }
 
+	private static @Nullable Zone newZoneBeingDrawn = null; // Local-only zone which is being drawn
+	public static @Nullable Zone getNewZoneBeingDrawn() { return newZoneBeingDrawn; }
+	public static void setNewZoneBeingDrawn(@Nullable Zone zone) { newZoneBeingDrawn = zone; }
+
 	public static final ResourceLocation GUI_TEXTURE = ResourceLocation.fromNamespaceAndPath(BordersOnXaeroMap.MODID, "gui/gui.png");
 
-	public BordersOnXaeroMapClient() {}
+	private BordersOnXaeroMapClient() {}
 
 	public static void init(IEventBus modEventBus)
 	{
@@ -70,7 +80,7 @@ public class BordersOnXaeroMapClient
 		NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onMousePressed);
 		NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onMouseReleased);
 		NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onMouseDragged);
-		NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onKeyPressed);
+		/* NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onKeyPressed); */
 
 		updatePlayerUuid();
 
@@ -94,9 +104,6 @@ public class BordersOnXaeroMapClient
 
 		BordersOnXaeroMap.LOGGER.info("Client (self) left a server.");
 	}
-
-	public static List<Zone> getAllZones() { return allZones; }
-	public static void setAllZones(List<Zone> allZones) { BordersOnXaeroMapClient.allZones = allZones; }
 
 	public static void processZonesSync(List<Zone> receivedZones, boolean isDeletion, boolean isLocalSync)
 	{
@@ -125,7 +132,7 @@ public class BordersOnXaeroMapClient
 	public static void removePendingChunk(long chunkId) { pendingChunkUpdates.removeIf(p -> p.chunkId == chunkId); }
 	public static void discardPendingChunks() { pendingChunkUpdates.clear(); }
 
-	public static void createZone(Zone zone, boolean sendImmediately)
+	public static void createZone(Zone zone)
 	{
 		if (zone == null || allZones.stream().anyMatch(z -> z.getId() == zone.getId()))
 			return;
@@ -135,11 +142,10 @@ public class BordersOnXaeroMapClient
 		ZoneCreationData zoneData = new ZoneCreationData(zone.getId(), zone.getDimension(), zone.getName(), zone.getShapeType().name(),
 			zone.getPrivacyType().name(), zone.getBorderColor().name(), zone.getFillColor().name(), zone.getChunkIds());
 
-		if (sendImmediately) PacketDistributor.sendToServer(new C2SZoneCreationRequestedEventData(gson.toJson(zoneData)));
-		else allZones.add(zone);
-	}
+		newZoneBeingDrawn = null;
 
-	public static void createZone(Zone zone) { createZone(zone, true); }
+		PacketDistributor.sendToServer(new C2SZoneCreationRequestedEventData(gson.toJson(zoneData)));
+	}
 
 	public static void applyZoneEdit(Zone originalZone, Zone editedZone)
 	{
@@ -162,7 +168,7 @@ public class BordersOnXaeroMapClient
 	{
 		if (!pendingChunkUpdates.isEmpty())
 		{
-			if (isCreatingNewZone)
+			/* if (newZoneBeingDrawn != null)
 			{
 				Zone newZone = allZones.stream().filter(z -> z.getId() < 0).findFirst().orElse(null);
 				allZones.removeIf(z -> z.getId() < 0);
@@ -173,13 +179,13 @@ public class BordersOnXaeroMapClient
 					createZone(newZone);
 				}
 
-				isCreatingNewZone = false;
+				newZoneBeingDrawn = null;
 			}
 			else
-			{
+			{ */
 				ChunkUpdatesForJson chunkUpdates = new ChunkUpdatesForJson(Set.copyOf(pendingChunkUpdates));
 				PacketDistributor.sendToServer(new C2SChunkUpdatesRequestedEventData(gson.toJson(chunkUpdates)));
-			}
+			//}
 
 			discardPendingChunks();
 		}
@@ -188,7 +194,7 @@ public class BordersOnXaeroMapClient
 	public static void deleteZone(long zoneId)
 	{
 		canChangeZones = false;
-		Zone zone = allZones.stream().filter(z -> z.getId() == zoneId).findFirst().orElse(null);
+		Zone zone = BordersOnXaeroMapClient.getZoneById(zoneId).orElse(null);
 
 		if (zone != null && playerUuid.equals(zone.getOwnerUuid()))
 			PacketDistributor.sendToServer(new C2SZoneDeletionRequestedEventData(zoneId));

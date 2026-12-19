@@ -74,9 +74,9 @@ public class ClientPayloadHandler
 		{
 			final UUID playerUuid = context.player().getUUID();
 			final UUID oldZoneOwnerUuid = pendingChunkUpdate.oldZoneId == null ? null
-				: allZones.stream().filter(z -> z.getId() == pendingChunkUpdate.oldZoneId).findFirst().map(Zone::getOwnerUuid).orElse(null);
+				: BordersOnXaeroMapClient.getZoneById(pendingChunkUpdate.oldZoneId, allZones).map(Zone::getOwnerUuid).orElse(null);
 			final UUID newZoneOwnerUuid = pendingChunkUpdate.newZoneId == null ? null
-				: allZones.stream().filter(z -> z.getId() == pendingChunkUpdate.newZoneId).findFirst().map(Zone::getOwnerUuid).orElse(null);
+				: BordersOnXaeroMapClient.getZoneById(pendingChunkUpdate.newZoneId, allZones).map(Zone::getOwnerUuid).orElse(null);
 
 			if (oldZoneOwnerUuid == null || oldZoneOwnerUuid.equals(playerUuid))
 			{
@@ -84,10 +84,7 @@ public class ClientPayloadHandler
 					.forEach(zone -> zone.removeChunkId(pendingChunkUpdate.chunkId));
 
 				if (newZoneOwnerUuid != null && newZoneOwnerUuid.equals(playerUuid))
-				{
-					allZones.stream().filter(z -> z.getId() == pendingChunkUpdate.newZoneId)
-						.findFirst().ifPresent(zone -> zone.addChunkId(pendingChunkUpdate.chunkId));
-				}
+					BordersOnXaeroMapClient.getZoneById(pendingChunkUpdate.newZoneId, allZones).ifPresent(zone -> zone.addChunkId(pendingChunkUpdate.chunkId));
 			}
 		}
 
