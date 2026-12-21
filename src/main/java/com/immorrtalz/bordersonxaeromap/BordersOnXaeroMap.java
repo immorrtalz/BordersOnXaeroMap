@@ -18,8 +18,8 @@ public class BordersOnXaeroMap
 
 	public BordersOnXaeroMap(IEventBus modEventBus, Dist dist)
 	{
-		BordersOnXaeroMapServer.init(modEventBus);
-		if (dist.isClient()) BordersOnXaeroMapClient.init(modEventBus);
+		ModServer.init(modEventBus);
+		if (dist.isClient()) ModClient.init(modEventBus);
 
 		// modEventBus.addListener(BordersOnXaeroMap::register);
 		modEventBus.addListener(ClientPayloadHandler::register);

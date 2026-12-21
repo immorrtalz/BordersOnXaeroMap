@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
-import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMapClient;
+import com.immorrtalz.bordersonxaeromap.ModClient;
 import com.immorrtalz.bordersonxaeromap.client.components.ColorPicker;
 import com.immorrtalz.bordersonxaeromap.client.components.FlatButton;
 import com.immorrtalz.bordersonxaeromap.common.Zone;
@@ -199,7 +199,7 @@ public class ZoneEditScreen extends Screen
 			{
 				if (confirmed)
 				{
-					BordersOnXaeroMapClient.deleteZone(originalZone.getId());
+					ModClient.deleteZone(originalZone.getId());
 					onClose();
 				}
 			}));

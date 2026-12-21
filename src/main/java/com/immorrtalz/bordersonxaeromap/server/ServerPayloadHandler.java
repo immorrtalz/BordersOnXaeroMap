@@ -8,13 +8,10 @@ import java.util.stream.Collectors;
 
 import com.google.gson.Gson;
 import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMap;
-import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMapServer;
-import com.immorrtalz.bordersonxaeromap.common.ChunkUpdatesForJson;
+import com.immorrtalz.bordersonxaeromap.ModServer;
 import com.immorrtalz.bordersonxaeromap.common.ColorTools.Color;
 import com.immorrtalz.bordersonxaeromap.common.PendingChunkUpdate;
 import com.immorrtalz.bordersonxaeromap.common.Zone;
-import com.immorrtalz.bordersonxaeromap.common.ZoneCreationData;
-import com.immorrtalz.bordersonxaeromap.common.ZoneEditData;
 import com.immorrtalz.bordersonxaeromap.common.ZonePrivacyType;
 import com.immorrtalz.bordersonxaeromap.common.ZoneShapeType;
 import com.immorrtalz.bordersonxaeromap.events.C2SChunkUpdatesRequestedEventData;
@@ -23,6 +20,9 @@ import com.immorrtalz.bordersonxaeromap.events.C2SZoneDeletionRequestedEventData
 import com.immorrtalz.bordersonxaeromap.events.C2SZoneEditRequestedEventData;
 import com.immorrtalz.bordersonxaeromap.events.S2CChunkUpdatesSyncEventData;
 import com.immorrtalz.bordersonxaeromap.events.S2CZonesSyncEventData;
+import com.immorrtalz.bordersonxaeromap.events.data.ChunkUpdatesData;
+import com.immorrtalz.bordersonxaeromap.events.data.ZoneCreationData;
+import com.immorrtalz.bordersonxaeromap.events.data.ZoneEditData;
 
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -69,27 +69,23 @@ public class ServerPayloadHandler
 		Color borderColor = Color.valueOf(zoneData.borderColor());
 		Color fillColor = Color.valueOf(zoneData.fillColor());
 		Set<Long> chunkIds = zoneData.chunkIds();
-		Set<Long> zoneIds = BordersOnXaeroMapServer.getAllZones().stream().map(Zone::getId).collect(Collectors.toSet());
-
-		//Set<Long> affectedZoneIds = new HashSet<>();
 		Set<Zone> affectedZones = new HashSet<>();
 
-		long newZoneId = 1;
-		while (zoneIds.contains(newZoneId)) newZoneId++;
+		UUID contextPlayerUuid = context.player().getUUID();
 
-		Zone newZone = new Zone(newZoneId, dimension, zoneData.name(), context.player().getUUID(), shapeType, privacyType, borderColor, fillColor, chunkIds);
+		Zone newZone = new Zone(ModServer.getNextAvailableZoneId(), dimension, zoneData.name(), contextPlayerUuid, shapeType, privacyType, borderColor, fillColor, chunkIds);
 
 		for (Long chunkId : chunkIds)
 		{
-			Set<Zone> zonesContainingChunk = BordersOnXaeroMapServer.getAllZones().stream().filter(z -> z.getChunkIds().contains(chunkId)).collect(Collectors.toSet());
+			Set<Zone> zonesContainingChunk = ModServer.getAllZones().stream().filter(z -> z.getChunkIds().contains(chunkId)).collect(Collectors.toSet());
 
-			zonesContainingChunk.stream().filter(z -> z.getOwnerUuid().equals(context.player().getUUID())).forEach(zone ->
+			zonesContainingChunk.stream().filter(z -> z.isOwner(contextPlayerUuid)).forEach(zone ->
 			{
 				zone.removeChunkId(chunkId);
 				affectedZones.add(zone);
 			});
 
-			if (zonesContainingChunk.stream().anyMatch(z -> !z.getOwnerUuid().equals(context.player().getUUID())))
+			if (zonesContainingChunk.stream().anyMatch(z -> !z.isOwner(contextPlayerUuid)))
 			{
 				newZone.removeChunkId(chunkId);
 				continue;
@@ -97,21 +93,21 @@ public class ServerPayloadHandler
 		}
 
 		for (Zone affectedZone : affectedZones)
-			BordersOnXaeroMapServer.editZone(affectedZone);
+			ModServer.editZone(affectedZone);
 
-		BordersOnXaeroMapServer.addZone(newZone);
+		ModServer.addZone(newZone);
 		affectedZones.add(newZone);
 
 		String zonesJson = gson.toJson(affectedZones);
 		PacketDistributor.sendToAllPlayers(new S2CZonesSyncEventData(true, false, zonesJson));
 
-		BordersOnXaeroMap.LOGGER.info("Received zone creation request from a client: dimension={}, name={}, shapeType={}, privacyType={}, borderColor={}, fillColor={}", dimension, zoneData.name(), shapeType, privacyType, borderColor, fillColor);
+		BordersOnXaeroMap.LOGGER.info("Received zone creation request from a client: id={}, name={}", newZone.getId(), newZone.getName());
 	}
 
 	public static void handleC2SZoneEditRequestedEvent(final C2SZoneEditRequestedEventData data, final IPayloadContext context)
 	{
 		ZoneEditData zoneData = gson.fromJson(data.zoneJson(), ZoneEditData.class);
-		Zone existingZone = BordersOnXaeroMapServer.getZoneById(zoneData.zoneId()).orElse(null);
+		Zone existingZone = ModServer.getZoneById(zoneData.zoneId()).orElse(null);
 		if (existingZone == null) return;
 
 		if (zoneData.name() != null) existingZone.setName(zoneData.name());
@@ -120,41 +116,37 @@ public class ServerPayloadHandler
 		if (zoneData.borderColor() != null) existingZone.setBorderColor(Color.valueOf(zoneData.borderColor()));
 		if (zoneData.fillColor() != null) existingZone.setFillColor(Color.valueOf(zoneData.fillColor()));
 
-		BordersOnXaeroMapServer.editZone(existingZone);
+		ModServer.editZone(existingZone);
 
 		String zonesJson = gson.toJson(List.of(existingZone));
 		PacketDistributor.sendToAllPlayers(new S2CZonesSyncEventData(true, false, zonesJson));
 
-		BordersOnXaeroMap.LOGGER.info("Received zone edit request from a client: id={}, dimension={}, name={}, shapeType={}, privacyType={}, borderColor={}, fillColor={}",
-			existingZone.getId(), existingZone.getDimension(), existingZone.getName(), existingZone.getShapeType(), existingZone.getPrivacyType(),
-			existingZone.getBorderColor(), existingZone.getFillColor());
+		BordersOnXaeroMap.LOGGER.info("Received zone edit request from a client: id={}, name={}", existingZone.getId(), existingZone.getName());
 	}
 
 	public static void handleC2SChunkUpdatesRequestedEvent(final C2SChunkUpdatesRequestedEventData data, final IPayloadContext context)
 	{
-		ChunkUpdatesForJson chunkUpdatesJson = gson.fromJson(data.chunkUpdatesJson(), ChunkUpdatesForJson.class);
+		ChunkUpdatesData chunkUpdatesJson = gson.fromJson(data.chunkUpdatesJson(), ChunkUpdatesData.class);
 		Set<PendingChunkUpdate> chunkUpdates = chunkUpdatesJson.chunkUpdates();
-		List<Zone> allZones = BordersOnXaeroMapServer.getAllZones();
+		List<Zone> allZones = ModServer.getAllZones();
 
 		for (PendingChunkUpdate pendingChunkUpdate : chunkUpdates)
 		{
-			final UUID playerUuid = context.player().getUUID();
-			final UUID oldZoneOwnerUuid = pendingChunkUpdate.oldZoneId == null ? null
-				: BordersOnXaeroMapServer.getZoneById(pendingChunkUpdate.oldZoneId, allZones).map(Zone::getOwnerUuid).orElse(null);
-			final UUID newZoneOwnerUuid = pendingChunkUpdate.newZoneId == null ? null
-				: BordersOnXaeroMapServer.getZoneById(pendingChunkUpdate.newZoneId, allZones).map(Zone::getOwnerUuid).orElse(null);
+			final Zone oldZone = pendingChunkUpdate.oldZoneId == null ? null : ModServer.getZoneById(pendingChunkUpdate.oldZoneId, allZones).orElse(null);
+			final Zone newZone = pendingChunkUpdate.newZoneId == null ? null : ModServer.getZoneById(pendingChunkUpdate.newZoneId, allZones).orElse(null);
+			final UUID contextPlayerUuid = context.player().getUUID();
 
-			if (oldZoneOwnerUuid == null || oldZoneOwnerUuid.equals(playerUuid))
+			if (oldZone == null || oldZone.isOwner(contextPlayerUuid))
 			{
-				allZones.stream().filter(z -> z.getChunkIds().contains(pendingChunkUpdate.chunkId))
-					.forEach(zone -> zone.removeChunkId(pendingChunkUpdate.chunkId));
+				ModServer.getZoneByChunkId(pendingChunkUpdate.chunkId, allZones)
+					.ifPresent(zone -> zone.removeChunkId(pendingChunkUpdate.chunkId));
 
-				if (newZoneOwnerUuid != null && newZoneOwnerUuid.equals(playerUuid))
-					BordersOnXaeroMapServer.getZoneById(pendingChunkUpdate.newZoneId, allZones).ifPresent(zone -> zone.addChunkId(pendingChunkUpdate.chunkId));
+				if (newZone != null && newZone.isOwner(contextPlayerUuid))
+					ModServer.getZoneById(pendingChunkUpdate.newZoneId, allZones).ifPresent(zone -> zone.addChunkId(pendingChunkUpdate.chunkId));
 			}
 		}
 
-		BordersOnXaeroMapServer.setAllZones(allZones);
+		ModServer.setAllZones(allZones);
 		PacketDistributor.sendToAllPlayers(new S2CChunkUpdatesSyncEventData(gson.toJson(chunkUpdatesJson)));
 
 		BordersOnXaeroMap.LOGGER.info("Received chunk updates request from a client: changed {} chunk(-s)", chunkUpdates.size());
@@ -163,10 +155,10 @@ public class ServerPayloadHandler
 	public static void handleC2SZoneDeletionRequestedEvent(final C2SZoneDeletionRequestedEventData data, final IPayloadContext context)
 	{
 		long zoneId = data.zoneId();
-		Zone existingZone = BordersOnXaeroMapServer.getZoneById(zoneId).orElse(null);
+		Zone existingZone = ModServer.getZoneById(zoneId).orElse(null);
 		if (existingZone == null) return;
 
-		BordersOnXaeroMapServer.deleteZone(existingZone);
+		ModServer.deleteZone(existingZone);
 
 		String zonesJson = gson.toJson(List.of(existingZone));
 		PacketDistributor.sendToAllPlayers(new S2CZonesSyncEventData(true, true, zonesJson));

@@ -7,13 +7,13 @@ import java.util.UUID;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMap;
-import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMapClient;
-import com.immorrtalz.bordersonxaeromap.common.ChunkUpdatesForJson;
+import com.immorrtalz.bordersonxaeromap.ModClient;
 import com.immorrtalz.bordersonxaeromap.common.PendingChunkUpdate;
 import com.immorrtalz.bordersonxaeromap.common.Zone;
 import com.immorrtalz.bordersonxaeromap.events.S2CChunkUpdatesSyncEventData;
 import com.immorrtalz.bordersonxaeromap.events.S2CErrorEventData;
 import com.immorrtalz.bordersonxaeromap.events.S2CZonesSyncEventData;
+import com.immorrtalz.bordersonxaeromap.events.data.ChunkUpdatesData;
 
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -55,41 +55,39 @@ public class ClientPayloadHandler
 	{
 		boolean isPartial = data.isPartial();
 		boolean isDeletion = data.isDeletion();
-		String zonesJson = data.zonesJson();
-		List<Zone> zones = gson.fromJson(zonesJson, new TypeToken<List<Zone>>() {}.getType());
+		String jsonData = data.jsonData();
+		List<Zone> zones = gson.fromJson(jsonData, new TypeToken<List<Zone>>() {}.getType());
 
-		if (isPartial) BordersOnXaeroMapClient.processZonesSync(zones, isDeletion, false);
-		else BordersOnXaeroMapClient.setAllZones(zones);
+		if (isPartial) ModClient.processZonesSync(zones, isDeletion, false);
+		else ModClient.setAllZones(zones);
 
-		BordersOnXaeroMap.LOGGER.info("Received zones sync from the server: partial={}, json={}", isPartial, zonesJson);
+		BordersOnXaeroMap.LOGGER.info("Received zones sync from the server: partial={}, json={}", isPartial, jsonData);
 	}
 
 	public static void handleS2CChunkUpdatesSyncEvent(final S2CChunkUpdatesSyncEventData data, final IPayloadContext context)
 	{
-		ChunkUpdatesForJson chunkUpdatesJson = gson.fromJson(data.chunkUpdatesJson(), ChunkUpdatesForJson.class);
+		ChunkUpdatesData chunkUpdatesJson = gson.fromJson(data.chunkUpdatesJson(), ChunkUpdatesData.class);
 		Set<PendingChunkUpdate> chunkUpdates = chunkUpdatesJson.chunkUpdates();
-		List<Zone> allZones = BordersOnXaeroMapClient.getAllZones();
+		List<Zone> allZones = ModClient.getAllZones();
 
 		for (PendingChunkUpdate pendingChunkUpdate : chunkUpdates)
 		{
-			final UUID playerUuid = context.player().getUUID();
-			final UUID oldZoneOwnerUuid = pendingChunkUpdate.oldZoneId == null ? null
-				: BordersOnXaeroMapClient.getZoneById(pendingChunkUpdate.oldZoneId, allZones).map(Zone::getOwnerUuid).orElse(null);
-			final UUID newZoneOwnerUuid = pendingChunkUpdate.newZoneId == null ? null
-				: BordersOnXaeroMapClient.getZoneById(pendingChunkUpdate.newZoneId, allZones).map(Zone::getOwnerUuid).orElse(null);
+			final Zone oldZone = pendingChunkUpdate.oldZoneId == null ? null : ModClient.getZoneById(pendingChunkUpdate.oldZoneId, allZones).orElse(null);
+			final Zone newZone = pendingChunkUpdate.newZoneId == null ? null : ModClient.getZoneById(pendingChunkUpdate.newZoneId, allZones).orElse(null);
+			final UUID contextPlayerUuid = context.player().getUUID();
 
-			if (oldZoneOwnerUuid == null || oldZoneOwnerUuid.equals(playerUuid))
+			if (oldZone == null || oldZone.isOwner(contextPlayerUuid))
 			{
-				allZones.stream().filter(z -> z.getChunkIds().contains(pendingChunkUpdate.chunkId))
-					.forEach(zone -> zone.removeChunkId(pendingChunkUpdate.chunkId));
+				ModClient.getZoneByChunkId(pendingChunkUpdate.chunkId, allZones)
+					.ifPresent(zone -> zone.removeChunkId(pendingChunkUpdate.chunkId));
 
-				if (newZoneOwnerUuid != null && newZoneOwnerUuid.equals(playerUuid))
-					BordersOnXaeroMapClient.getZoneById(pendingChunkUpdate.newZoneId, allZones).ifPresent(zone -> zone.addChunkId(pendingChunkUpdate.chunkId));
+				if (newZone != null && newZone.isOwner(contextPlayerUuid))
+					ModClient.getZoneById(pendingChunkUpdate.newZoneId, allZones).ifPresent(zone -> zone.addChunkId(pendingChunkUpdate.chunkId));
 			}
 		}
 
-		BordersOnXaeroMapClient.setAllZones(allZones);
+		ModClient.setAllZones(allZones);
 
-		BordersOnXaeroMap.LOGGER.info("Received chunk updates sync from the server: count={}", chunkUpdates.size());
+		BordersOnXaeroMap.LOGGER.info("Received chunk updates sync from the server: changed {} chunk(-s)", chunkUpdates.size());
 	}
 }

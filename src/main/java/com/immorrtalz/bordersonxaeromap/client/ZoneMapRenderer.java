@@ -12,9 +12,8 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import org.joml.Matrix4f;
-import org.joml.Vector2i;
 
-import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMapClient;
+import com.immorrtalz.bordersonxaeromap.ModClient;
 import com.immorrtalz.bordersonxaeromap.common.ColorTools;
 import com.immorrtalz.bordersonxaeromap.common.ColorTools.Color;
 import com.immorrtalz.bordersonxaeromap.common.ColorTools.ColorPurpose;
@@ -67,14 +66,14 @@ public class ZoneMapRenderer
 	public static void render(GuiGraphics guiGraphics, double camX, double camZ, double scale, String currentDimension)
 	{
 		Minecraft mc = Minecraft.getInstance();
-		List<Zone> zones = BordersOnXaeroMapClient.getAllZones();
+		List<Zone> zones = ModClient.getAllZones();
 
 		lastCamX = camX;
 		lastCamZ = camZ;
 		lastScale = scale;
 		lastDimension = currentDimension;
 
-		if (zones == null || !BordersOnXaeroMapClient.isAllZonesVisible()) return;
+		if (zones == null || !ModClient.isAllZonesVisible()) return;
 
 		double guiScale = mc.getWindow().getGuiScale();
 		double windowHalfWidth = mc.getWindow().getWidth() / 2.0 / scale;
@@ -403,7 +402,7 @@ public class ZoneMapRenderer
 
 	public static Zone getZoneAtPoint(double guiMouseX, double guiMouseY)
 	{
-		List<Zone> zones = BordersOnXaeroMapClient.getAllZones();
+		List<Zone> zones = ModClient.getAllZones();
 		if (zones == null || lastDimension == null) return null;
 
 		double[] world = guiToWorldRaw(guiMouseX, guiMouseY);
@@ -449,24 +448,20 @@ public class ZoneMapRenderer
 
 	public static void renderDrawingOverlay(GuiGraphics guiGraphics, double camX, double camZ, double scale, int mouseX, int mouseY)
 	{
-		if (!BordersOnXaeroMapClient.isInDrawingMode()) return;
+		if (!ModClient.isInDrawingMode()) return;
 
-		Zone drawingZone = BordersOnXaeroMapClient.getZoneById(ZoneMapInteractions.getSelectedZoneId()).orElse(null);
+		Long selectedZoneId = ZoneMapInteractions.getSelectedZoneId().orElse(null);
+		Zone drawingZone = selectedZoneId == null ? null : ModClient.getZoneById(selectedZoneId).orElse(null);
 		VertexConsumer vc = guiGraphics.bufferSource().getBuffer(RenderType.gui());
 		Matrix4f m = guiGraphics.pose().last().pose();
 
 		int previewFillColor = drawingZone == null ? ColorTools.withAlpha(Color.RED, (int)(255 * 0.5)) : ColorTools.getColor(drawingZone.getFillColor());
 
-		for (PendingChunkUpdate PendingChunkUpdate : BordersOnXaeroMapClient.getPendingChunkUpdates())
+		for (PendingChunkUpdate PendingChunkUpdate : ModClient.getPendingChunkUpdates())
 			drawDrawingChunk(vc, m, camX, camZ, PendingChunkUpdate.chunkId, PendingChunkUpdate.newZoneId == null ? ColorTools.withAlpha(Color.RED, (int)(255 * 0.5)) : previewFillColor);
 
-		final Zone newZoneBeingDrawn = BordersOnXaeroMapClient.getNewZoneBeingDrawn();
-
-		if (newZoneBeingDrawn != null)
-		{
-			for (long chunkId : newZoneBeingDrawn.getChunkIds())
-				drawDrawingChunk(vc, m, camX, camZ, chunkId, ColorTools.getColor(newZoneBeingDrawn.getFillColor()));
-		}
+		ModClient.getNewZoneBeingDrawn().ifPresent(newZoneBeingDrawn ->
+			newZoneBeingDrawn.getChunkIds().forEach(chunkId -> drawDrawingChunk(vc, m, camX, camZ, chunkId, ColorTools.getColor(newZoneBeingDrawn.getFillColor()))));
 
 		guiGraphics.flush();
 	}

@@ -1,5 +1,7 @@
 package com.immorrtalz.bordersonxaeromap;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -10,15 +12,15 @@ import javax.annotation.Nullable;
 
 import com.google.gson.Gson;
 import com.immorrtalz.bordersonxaeromap.client.ZoneMapInteractions;
-import com.immorrtalz.bordersonxaeromap.common.ChunkUpdatesForJson;
 import com.immorrtalz.bordersonxaeromap.common.PendingChunkUpdate;
 import com.immorrtalz.bordersonxaeromap.common.Zone;
-import com.immorrtalz.bordersonxaeromap.common.ZoneCreationData;
-import com.immorrtalz.bordersonxaeromap.common.ZoneEditData;
 import com.immorrtalz.bordersonxaeromap.events.C2SChunkUpdatesRequestedEventData;
 import com.immorrtalz.bordersonxaeromap.events.C2SZoneCreationRequestedEventData;
 import com.immorrtalz.bordersonxaeromap.events.C2SZoneDeletionRequestedEventData;
 import com.immorrtalz.bordersonxaeromap.events.C2SZoneEditRequestedEventData;
+import com.immorrtalz.bordersonxaeromap.events.data.ChunkUpdatesData;
+import com.immorrtalz.bordersonxaeromap.events.data.ZoneCreationData;
+import com.immorrtalz.bordersonxaeromap.events.data.ZoneEditData;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -29,16 +31,20 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-public class BordersOnXaeroMapClient
+public class ModClient
 {
 	private static Gson gson;
 
-	private static List<Zone> allZones;
+	private static List<Zone> allZones = new ArrayList<>();
 	public static List<Zone> getAllZones() { return allZones; }
-	public static void setAllZones(List<Zone> zones) { allZones = zones; }
-	public static Optional<Zone> getZoneById(Long zoneId) { return getZoneById(zoneId, allZones); }
-	public static Optional<Zone> getZoneById(Long zoneId, List<Zone> zones)
-		{ return zoneId == null ? Optional.empty() : newZoneBeingDrawn == null ? zones.stream().filter(z -> z.getId() == zoneId).findFirst() : Optional.ofNullable(newZoneBeingDrawn); }
+	public static void setAllZones(List<Zone> zones) { allZones = new ArrayList<>(zones); }
+
+	public static Optional<Zone> getZoneById(long zoneId, Collection<Zone> zones)
+		{ return newZoneBeingDrawn == null ? zones.stream().filter(z -> z.getId() == zoneId).findFirst() : Optional.ofNullable(newZoneBeingDrawn); }
+	public static Optional<Zone> getZoneById(long zoneId) { return getZoneById(zoneId, allZones); }
+
+	public static Optional<Zone> getZoneByChunkId(long chunkId, List<Zone> zones) { return zones.stream().filter(z -> z.getChunkIds().contains(chunkId)).findFirst(); }
+	public static Optional<Zone> getZoneByChunkId(long chunkId) { return getZoneByChunkId(chunkId, allZones); }
 
 	private static UUID playerUuid;
 	public static UUID getPlayerUuid() { return playerUuid; }
@@ -60,23 +66,25 @@ public class BordersOnXaeroMapClient
 	public static Set<PendingChunkUpdate> getPendingChunkUpdates() { return pendingChunkUpdates; }
 
 	private static @Nullable Zone newZoneBeingDrawn = null; // Local-only zone which is being drawn
-	public static @Nullable Zone getNewZoneBeingDrawn() { return newZoneBeingDrawn; }
+	public static Optional<Zone> getNewZoneBeingDrawn() { return Optional.ofNullable(newZoneBeingDrawn); }
 	public static void setNewZoneBeingDrawn(@Nullable Zone zone) { newZoneBeingDrawn = zone; }
 
 	public static final ResourceLocation GUI_TEXTURE = ResourceLocation.fromNamespaceAndPath(BordersOnXaeroMap.MODID, "gui/gui.png");
 
-	private BordersOnXaeroMapClient() {}
+	private ModClient() {}
 
 	public static void init(IEventBus modEventBus)
 	{
 		gson = new Gson();
-		modEventBus.addListener(BordersOnXaeroMapClient::onClientSetup);
+		modEventBus.addListener(ModClient::onClientSetup);
 	}
 
 	static void onClientSetup(FMLClientSetupEvent event)
 	{
-		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapClient::onClientLoggedIn);
-		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapClient::onClientLoggedOut);
+		allZones = new ArrayList<>();
+
+		NeoForge.EVENT_BUS.addListener(ModClient::onClientLoggedIn);
+		NeoForge.EVENT_BUS.addListener(ModClient::onClientLoggedOut);
 		NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onMousePressed);
 		NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onMouseReleased);
 		NeoForge.EVENT_BUS.addListener(ZoneMapInteractions::onMouseDragged);
@@ -95,7 +103,7 @@ public class BordersOnXaeroMapClient
 
 	static void onClientLoggedOut(LoggingOut event)
 	{
-		allZones = null;
+		allZones = new ArrayList<>();
 		canChangeZones = true;
 		inDrawingMode = false;
 		nextTempZoneId = -1;
@@ -134,9 +142,7 @@ public class BordersOnXaeroMapClient
 
 	public static void createZone(Zone zone)
 	{
-		if (zone == null || allZones.stream().anyMatch(z -> z.getId() == zone.getId()))
-			return;
-
+		if (zone == null) return;
 		canChangeZones = false;
 
 		ZoneCreationData zoneData = new ZoneCreationData(zone.getId(), zone.getDimension(), zone.getName(), zone.getShapeType().name(),
@@ -168,25 +174,8 @@ public class BordersOnXaeroMapClient
 	{
 		if (!pendingChunkUpdates.isEmpty())
 		{
-			/* if (newZoneBeingDrawn != null)
-			{
-				Zone newZone = allZones.stream().filter(z -> z.getId() < 0).findFirst().orElse(null);
-				allZones.removeIf(z -> z.getId() < 0);
-
-				if (newZone != null)
-				{
-					pendingChunkUpdates.forEach(p -> newZone.addChunkId(p.chunkId));
-					createZone(newZone);
-				}
-
-				newZoneBeingDrawn = null;
-			}
-			else
-			{ */
-				ChunkUpdatesForJson chunkUpdates = new ChunkUpdatesForJson(Set.copyOf(pendingChunkUpdates));
-				PacketDistributor.sendToServer(new C2SChunkUpdatesRequestedEventData(gson.toJson(chunkUpdates)));
-			//}
-
+			ChunkUpdatesData chunkUpdates = new ChunkUpdatesData(Set.copyOf(pendingChunkUpdates));
+			PacketDistributor.sendToServer(new C2SChunkUpdatesRequestedEventData(gson.toJson(chunkUpdates)));
 			discardPendingChunks();
 		}
 	}
@@ -194,9 +183,9 @@ public class BordersOnXaeroMapClient
 	public static void deleteZone(long zoneId)
 	{
 		canChangeZones = false;
-		Zone zone = BordersOnXaeroMapClient.getZoneById(zoneId).orElse(null);
+		Zone zone = ModClient.getZoneById(zoneId).orElse(null);
 
-		if (zone != null && playerUuid.equals(zone.getOwnerUuid()))
+		if (zone != null && zone.isOwner())
 			PacketDistributor.sendToServer(new C2SZoneDeletionRequestedEventData(zoneId));
 	}
 }

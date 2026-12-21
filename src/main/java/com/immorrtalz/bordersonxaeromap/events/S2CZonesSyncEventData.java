@@ -5,7 +5,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-public record S2CZonesSyncEventData(boolean isPartial, boolean isDeletion, String zonesJson) implements CustomPacketPayload
+public record S2CZonesSyncEventData(boolean isPartial, boolean isDeletion, String jsonData) implements CustomPacketPayload
 {
 	public static final CustomPacketPayload.Type<S2CZonesSyncEventData> TYPE = PayloadTypes.of("s2c_zones_sync_event_data");
 
@@ -15,7 +15,7 @@ public record S2CZonesSyncEventData(boolean isPartial, boolean isDeletion, Strin
 		ByteBufCodecs.BOOL,
 		S2CZonesSyncEventData::isDeletion,
 		ByteBufCodecs.STRING_UTF8,
-		S2CZonesSyncEventData::zonesJson,
+		S2CZonesSyncEventData::jsonData,
 		S2CZonesSyncEventData::new);
 	
 	@Override

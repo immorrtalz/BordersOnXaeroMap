@@ -1,4 +1,4 @@
-package com.immorrtalz.bordersonxaeromap.common;
+package com.immorrtalz.bordersonxaeromap.events.data;
 
 public record ZoneEditData(
 	long zoneId,

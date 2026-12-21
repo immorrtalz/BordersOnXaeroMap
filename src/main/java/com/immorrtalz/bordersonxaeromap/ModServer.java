@@ -1,6 +1,7 @@
 package com.immorrtalz.bordersonxaeromap;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -21,26 +22,29 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-public class BordersOnXaeroMapServer
+public class ModServer
 {
 	private static Gson gson;
 
 	private static List<Zone> allZones = new ArrayList<>();
 	public static List<Zone> getAllZones() { return allZones; }
-	public static void setAllZones(List<Zone> zones) { allZones = zones; }
+	public static void setAllZones(List<Zone> zones) { allZones = new ArrayList<>(zones); }
 
-	public static Optional<Zone> getZoneById(long zoneId, List<Zone> zones) { return zones.stream().filter(z -> z.getId() == zoneId).findFirst(); }
+	public static Optional<Zone> getZoneById(long zoneId, Collection<Zone> zones) { return zones.stream().filter(z -> z.getId() == zoneId).findFirst(); }
 	public static Optional<Zone> getZoneById(long zoneId) { return getZoneById(zoneId, allZones); }
 
-	private BordersOnXaeroMapServer() {}
+	public static Optional<Zone> getZoneByChunkId(long chunkId, List<Zone> zones) { return zones.stream().filter(z -> z.getChunkIds().contains(chunkId)).findFirst(); }
+	public static Optional<Zone> getZoneByChunkId(long chunkId) { return getZoneByChunkId(chunkId, allZones); }
+
+	private ModServer() {}
 
 	public static void init(IEventBus modEventBus)
 	{
 		gson = new Gson();
 
-		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapServer::onServerStarting);
-		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapServer::onServerStopping);
-		NeoForge.EVENT_BUS.addListener(BordersOnXaeroMapServer::onClientConnectedToServer);
+		NeoForge.EVENT_BUS.addListener(ModServer::onServerStarting);
+		NeoForge.EVENT_BUS.addListener(ModServer::onServerStopping);
+		NeoForge.EVENT_BUS.addListener(ModServer::onClientConnectedToServer);
 	}
 
 	static void onServerStarting(ServerStartingEvent event)
@@ -132,5 +136,12 @@ public class BordersOnXaeroMapServer
 	{
 		allZones.removeIf(existingZone -> existingZone.getId() == zoneToDelete.getId());
 		BordersOnXaeroMap.LOGGER.info("Deleted a zone: id={}, name={}", zoneToDelete.getId(), zoneToDelete.getName());
+	}
+
+	public static long getNextAvailableZoneId()
+	{
+		long nextId = 1;
+		while (getZoneById(nextId).isPresent()) nextId++;
+		return nextId;
 	}
 }

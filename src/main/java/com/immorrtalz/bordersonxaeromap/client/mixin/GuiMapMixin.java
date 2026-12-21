@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.immorrtalz.bordersonxaeromap.BordersOnXaeroMapClient;
+import com.immorrtalz.bordersonxaeromap.ModClient;
 import com.immorrtalz.bordersonxaeromap.client.ZoneMapRenderer;
 
 import net.minecraft.client.gui.GuiGraphics;
@@ -35,6 +35,7 @@ public abstract class GuiMapMixin extends Screen
 
 	protected GuiMapMixin(Component title) { super(title); }
 
+	// TODO: Check if I could use official XaeroLib instead
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lxaero/map/element/MapElementRenderHandler;render"))
 	private void bordersonxaeromap$renderZones(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci)
 	{
@@ -48,8 +49,8 @@ public abstract class GuiMapMixin extends Screen
 	@Inject(method = "init", at = @At("TAIL"))
 	private void bordersonxaeromap$addButtons(CallbackInfo ci)
 	{
-		boolean isAllZonesVisible = BordersOnXaeroMapClient.isAllZonesVisible();
-		boolean isInDrawingMode = BordersOnXaeroMapClient.isInDrawingMode();
+		boolean isAllZonesVisible = ModClient.isAllZonesVisible();
+		boolean isInDrawingMode = ModClient.isInDrawingMode();
 
 		Tooltip toggleAllZonesTooltip = new Tooltip(Component.translatable("borders_on_xaero_map.toolbar_button.zones_visibility_" + (isAllZonesVisible ? "on" : "off")));
 		Tooltip toggleDrawingModeTooltip = new Tooltip(Component.translatable("borders_on_xaero_map.toolbar_button.draw_mode_" + (isInDrawingMode ? "on" : "off")));
@@ -58,10 +59,10 @@ public abstract class GuiMapMixin extends Screen
 			TOOLBAR_BUTTON_W, TOOLBAR_BUTTON_H,
 			0, isInDrawingMode ? 32 : isAllZonesVisible ? 0 : 16,
 			TOOLBAR_BUTTON_TEXTURE_W, TOOLBAR_BUTTON_TEXTURE_H,
-			BordersOnXaeroMapClient.GUI_TEXTURE,
+			ModClient.GUI_TEXTURE,
 			btn ->
 			{
-				BordersOnXaeroMapClient.setAllZonesVisible(!isAllZonesVisible);
+				ModClient.setAllZonesVisible(!isAllZonesVisible);
 				shouldReinit = true; // For swapping icon/tooltip
 				btn.active = !isInDrawingMode;
 			},
@@ -71,13 +72,13 @@ public abstract class GuiMapMixin extends Screen
 			TOOLBAR_BUTTON_W, TOOLBAR_BUTTON_H,
 			16, isInDrawingMode ? 0 : 16,
 			TOOLBAR_BUTTON_TEXTURE_W, TOOLBAR_BUTTON_TEXTURE_H,
-			BordersOnXaeroMapClient.GUI_TEXTURE,
+			ModClient.GUI_TEXTURE,
 			btn ->
 			{
 				if (isInDrawingMode) bordersonxaeromap$exitDrawingMode();
-				else BordersOnXaeroMapClient.setAllZonesVisible(true);
+				else ModClient.setAllZonesVisible(true);
 
-				BordersOnXaeroMapClient.setInDrawingMode(!isInDrawingMode);
+				ModClient.setInDrawingMode(!isInDrawingMode);
 				shouldReinit = true; // For swapping icon/tooltip
 			},
 			() -> toggleDrawingModeTooltip));
@@ -85,7 +86,7 @@ public abstract class GuiMapMixin extends Screen
 
 	private void bordersonxaeromap$exitDrawingMode()
 	{
-		BordersOnXaeroMapClient.setInDrawingMode(false);
-		BordersOnXaeroMapClient.discardPendingChunks();
+		ModClient.setInDrawingMode(false);
+		ModClient.discardPendingChunks();
 	}
 }
