@@ -77,7 +77,7 @@ public class ServerPayloadHandler
 
 		for (Long chunkId : chunkIds)
 		{
-			Set<Zone> zonesContainingChunk = ModServer.getAllZones().stream().filter(z -> z.getChunkIds().contains(chunkId)).collect(Collectors.toSet());
+			Set<Zone> zonesContainingChunk = ModServer.getAllZonesMutable().stream().filter(z -> z.getChunkIds().contains(chunkId)).collect(Collectors.toSet());
 
 			zonesContainingChunk.stream().filter(z -> z.isOwner(contextPlayerUuid)).forEach(zone ->
 			{
@@ -128,7 +128,7 @@ public class ServerPayloadHandler
 	{
 		ChunkUpdatesData chunkUpdatesJson = gson.fromJson(data.chunkUpdatesJson(), ChunkUpdatesData.class);
 		Set<PendingChunkUpdate> chunkUpdates = chunkUpdatesJson.chunkUpdates();
-		List<Zone> allZones = ModServer.getAllZones();
+		List<Zone> allZones = ModServer.getAllZonesMutable();
 
 		for (PendingChunkUpdate pendingChunkUpdate : chunkUpdates)
 		{

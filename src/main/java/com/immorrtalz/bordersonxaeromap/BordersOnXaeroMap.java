@@ -21,20 +21,7 @@ public class BordersOnXaeroMap
 		ModServer.init(modEventBus);
 		if (dist.isClient()) ModClient.init(modEventBus);
 
-		// modEventBus.addListener(BordersOnXaeroMap::register);
 		modEventBus.addListener(ClientPayloadHandler::register);
 		modEventBus.addListener(ServerPayloadHandler::register);
 	}
-
-	/* public static void register(final RegisterPayloadHandlersEvent event)
-	{
-		final PayloadRegistrar registrar = event.registrar("1");
-
-		registrar.playBidirectional(
-			S2CErrorEventData.TYPE,
-			S2CErrorEventData.STREAM_CODEC,
-			new DirectionalPayloadHandler<>(
-				ClientPayloadHandler::handleS2CErrorEvent,
-				ServerPayloadHandler::handleS2CErrorEvent));
-	} */
 }

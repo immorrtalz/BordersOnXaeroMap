@@ -35,7 +35,6 @@ public abstract class GuiMapMixin extends Screen
 
 	protected GuiMapMixin(Component title) { super(title); }
 
-	// TODO: Check if I could use official XaeroLib instead
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lxaero/map/element/MapElementRenderHandler;render"))
 	private void bordersonxaeromap$renderZones(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci)
 	{

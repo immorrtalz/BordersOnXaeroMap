@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 public class ModClient
 {
-	private static Gson gson;
+	private static final Gson GSON = new Gson();
 
 	private static List<Zone> allZones = new ArrayList<>();
 	public static List<Zone> getAllZones() { return allZones; }
@@ -73,13 +73,9 @@ public class ModClient
 
 	private ModClient() {}
 
-	public static void init(IEventBus modEventBus)
-	{
-		gson = new Gson();
-		modEventBus.addListener(ModClient::onClientSetup);
-	}
+	public static void init(IEventBus modEventBus) { modEventBus.addListener(ModClient::onClientSetup); }
 
-	static void onClientSetup(FMLClientSetupEvent event)
+	private static void onClientSetup(FMLClientSetupEvent event)
 	{
 		allZones = new ArrayList<>();
 
@@ -95,13 +91,13 @@ public class ModClient
 		BordersOnXaeroMap.LOGGER.info("BordersOnXaeroMap client initialized.");
 	}
 
-	static void onClientLoggedIn(LoggingIn event)
+	private static void onClientLoggedIn(LoggingIn event)
 	{
 		BordersOnXaeroMap.LOGGER.info("Client (self) joined a server.");
 		updatePlayerUuid();
 	}
 
-	static void onClientLoggedOut(LoggingOut event)
+	private static void onClientLoggedOut(LoggingOut event)
 	{
 		allZones = new ArrayList<>();
 		canChangeZones = true;
@@ -150,7 +146,7 @@ public class ModClient
 
 		newZoneBeingDrawn = null;
 
-		PacketDistributor.sendToServer(new C2SZoneCreationRequestedEventData(gson.toJson(zoneData)));
+		PacketDistributor.sendToServer(new C2SZoneCreationRequestedEventData(GSON.toJson(zoneData)));
 	}
 
 	public static void applyZoneEdit(Zone originalZone, Zone editedZone)
@@ -167,7 +163,7 @@ public class ModClient
 		if (nothingChanged) return;
 
 		ZoneEditData zoneData = new ZoneEditData(editedZone.getId(), newName, newShape, newPrivacy, newBorderColor, newFillColor);
-		PacketDistributor.sendToServer(new C2SZoneEditRequestedEventData(gson.toJson(zoneData)));
+		PacketDistributor.sendToServer(new C2SZoneEditRequestedEventData(GSON.toJson(zoneData)));
 	}
 
 	public static void applyPendingChunkUpdates()
@@ -175,7 +171,7 @@ public class ModClient
 		if (!pendingChunkUpdates.isEmpty())
 		{
 			ChunkUpdatesData chunkUpdates = new ChunkUpdatesData(Set.copyOf(pendingChunkUpdates));
-			PacketDistributor.sendToServer(new C2SChunkUpdatesRequestedEventData(gson.toJson(chunkUpdates)));
+			PacketDistributor.sendToServer(new C2SChunkUpdatesRequestedEventData(GSON.toJson(chunkUpdates)));
 			discardPendingChunks();
 		}
 	}
