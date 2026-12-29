@@ -47,10 +47,10 @@ public class ZoneEditScreen extends Screen
 	private final ColorPicker fillPicker;
 	private Set<Long> pendingChunkIds;
 
-	private Button privateButton, publicButton, localButton, chunksButton, vectorButton, confirmButton;
+	private Button privateButton, publicButton, chunksButton, vectorButton, confirmButton;
 
 	private int backgroundX, backgroundY, backgroundW, backgroundH;
-	private int titleY, nameLabelY, shapeLabelY, borderLabelY, fillLabelY, separatorY;
+	private int titleY, nameLabelY, shapeLabelY, borderLabelY, fillLabelY;
 
 	public ZoneEditScreen(Screen parent, Zone originalZone, boolean canDelete, BiConsumer<Zone, Zone> onConfirm)
 	{
@@ -77,11 +77,10 @@ public class ZoneEditScreen extends Screen
 		backgroundW = innerWidth + PADDING * 2;
 
 		backgroundH = PADDING * 2 + fontLineHeight + SECTION_MARGIN
-			+ (fontLineHeight + WIDGET_HEIGHT) * 3 - fontLineHeight // name, privacy, shape
-			+ (fontLineHeight + COLOR_PICKER_HEIGHT) * 2 // border, fill
-			+ WIDGET_HEIGHT // confirm/cancel row
-			+ SECTION_MARGIN * 6 + SECTION_INNER_GAP * 4
-			+ (canDelete ? SECTION_MARGIN + WIDGET_HEIGHT : 0); // delete button
+			+ (fontLineHeight + SECTION_INNER_GAP + WIDGET_HEIGHT + SECTION_MARGIN) * 3 - fontLineHeight - SECTION_INNER_GAP // Name, privacy, shape sections
+			+ (fontLineHeight + SECTION_INNER_GAP + COLOR_PICKER_HEIGHT + SECTION_MARGIN) * 2 // Border, fill sections
+			+ (canDelete ? WIDGET_HEIGHT + SECTION_MARGIN : 0) // Delete button
+			+ WIDGET_HEIGHT; // Confirm/cancel buttons row
 
 		backgroundX = (width - backgroundW) / 2;
 		backgroundY = (height - backgroundH) / 2;
@@ -107,23 +106,33 @@ public class ZoneEditScreen extends Screen
 		setInitialFocus(nameTextBox);
 		y += WIDGET_HEIGHT + SECTION_MARGIN;
 
-		int buttonWidth = (innerWidth - BUTTONS_GAP * 2) / 3;
+		int buttonsCountInRow = 2;
+		int buttonWidth = (innerWidth - BUTTONS_GAP * (buttonsCountInRow - 1)) / buttonsCountInRow;
 
 		// Privacy type
 		privateButton = addRenderableWidget(new FlatButton(x, y, buttonWidth, WIDGET_HEIGHT,
 			Component.translatable("borders_on_xaero_map.zone_privacy_type.private"), btn -> privacyType = ZonePrivacyType.PRIVATE));
 
 		publicButton = addRenderableWidget(new FlatButton(x + buttonWidth + BUTTONS_GAP, y, buttonWidth, WIDGET_HEIGHT,
-			Component.translatable("borders_on_xaero_map.zone_privacy_type.public"), btn -> privacyType = ZonePrivacyType.PUBLIC));
+			Component.translatable("borders_on_xaero_map.zone_privacy_type.public"), btn ->
+		{
+			Minecraft.getInstance().setScreen(new DialogScreen(this,
+				Component.translatable("borders_on_xaero_map.make_zone_public"),
+				Component.translatable("borders_on_xaero_map.make_zone_public_question")
+					.append(" ")
+					.append(Component.translatable("borders_on_xaero_map.this_action_cannot_be_undone")),
+				confirmed ->
+				{
+					if (confirmed)
+					{
+						privacyType = ZonePrivacyType.PUBLIC;
+						onClose();
+					}
+				}));
+		}));
 
-		localButton = addRenderableWidget(new FlatButton(x + 2 * (buttonWidth + BUTTONS_GAP), y, buttonWidth, WIDGET_HEIGHT,
-			Component.translatable("borders_on_xaero_map.zone_privacy_type.local"), btn -> privacyType = ZonePrivacyType.LOCAL));
+		privateButton.active = originalZone.getPrivacyType() != ZonePrivacyType.PUBLIC;
 
-		privateButton.active = false;
-		publicButton.active = false;
-		localButton.active = false;
-
-		buttonWidth = (innerWidth - BUTTONS_GAP) / 2;
 		y += WIDGET_HEIGHT + SECTION_MARGIN;
 
 		// Shape type
@@ -153,22 +162,20 @@ public class ZoneEditScreen extends Screen
 		fillPicker.setPosition(x, y);
 		y += COLOR_PICKER_HEIGHT + SECTION_MARGIN;
 
+		// Delete button
+		if (canDelete)
+		{
+			addRenderableWidget(new FlatButton(x, y, innerWidth, WIDGET_HEIGHT, 0xFFE60A0A,
+				Component.translatable("borders_on_xaero_map.delete_zone"), btn -> delete()));
+
+			y += WIDGET_HEIGHT + SECTION_MARGIN;
+		}
+
 		// Cancel / Confirm buttons
 		addRenderableWidget(new FlatButton(x, y, buttonWidth, WIDGET_HEIGHT, CommonComponents.GUI_CANCEL, btn -> onClose()));
 
 		confirmButton = addRenderableWidget(new FlatButton(x + buttonWidth + BUTTONS_GAP, y, buttonWidth, WIDGET_HEIGHT,
 			Component.translatable("borders_on_xaero_map.confirm"), btn -> confirm()));
-
-		y += WIDGET_HEIGHT + SECTION_MARGIN / 2;
-		separatorY = y;
-		y += SECTION_MARGIN / 2;
-
-		// Delete button
-		if (canDelete)
-		{
-			addRenderableWidget(new FlatButton(backgroundX, y, backgroundW, WIDGET_HEIGHT, 0xFFE60A0A,
-				Component.translatable("borders_on_xaero_map.delete_zone"), btn -> delete()));
-		}
 
 		updateConfirmActive();
 	}
@@ -225,7 +232,7 @@ public class ZoneEditScreen extends Screen
 		g.drawString(font, Component.translatable("borders_on_xaero_map.fill_color"), x, fillLabelY, TEXT_COLOR, false);
 
 		// Highlight selected option
-		Button	privacyButton = privacyType == ZonePrivacyType.PRIVATE ? privateButton : privacyType == ZonePrivacyType.PUBLIC ? publicButton : localButton,
+		Button	privacyButton = privacyType == ZonePrivacyType.PRIVATE ? privateButton : publicButton,
 					shapeButton = shapeType == ZoneShapeType.CHUNKS ? chunksButton : vectorButton;
 
 		g.renderOutline(privacyButton.getX(), privacyButton.getY(), privacyButton.getWidth(), privacyButton.getHeight(), 0xBFFFFFFF);
@@ -245,7 +252,7 @@ public class ZoneEditScreen extends Screen
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick)
 	{
 		super.renderBackground(g, mouseX, mouseY, partialTick);
-		g.fill(backgroundX, backgroundY, backgroundX + backgroundW, separatorY, BACKGROUND_COLOR);
+		g.fill(backgroundX, backgroundY, backgroundX + backgroundW, backgroundY + backgroundH, BACKGROUND_COLOR);
 	}
 
 	@Override

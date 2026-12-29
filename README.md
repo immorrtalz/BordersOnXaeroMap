@@ -1,4 +1,4 @@
-<img src="https://github.com/immorrtalz/BordersOnXaeroMap/raw/neoforge_1.21.1/.github/ReadmeHeader.png" alt="BordersOnXaeroMap"/>
+<img src="https://github.com/immorrtalz/BordersOnXaeroMap/raw/promo/ReadmeHeader.png" alt="BordersOnXaeroMap"/>
 
 [![Total Downloads on GitHub](https://img.shields.io/github/downloads/immorrtalz/BordersOnXaeroMap/total?label=total%20downloads%20on%20GitHub&color=blue)](https://github.com/immorrtalz/BordersOnXaeroMap/releases)
 [![License](https://img.shields.io/badge/license-GPL%20v3-goldenrod)](https://www.gnu.org/licenses/gpl-3.0.html)
@@ -14,18 +14,22 @@ A simple addon for the [Xaero's World Map](https://modrinth.com/mod/xaeros-world
 > The mod is currently in **alpha**, so expect bugs and possibly crashes. Not everything is implemented yet - such things are marked with "*(soon)*".\
 > Don't expect support for other Minecraft versions and mod loaders until it is somewhat finished for `1.21.1 NeoForge`. Feel free to ask for other MC versions and mod loaders on [GitHub](#-contacts) though - iI'll see where the mod is needed and give priority to that first.
 
+> ### Effect on removal
+> This mod is **safe to remove** - the data is being stored in a separate file.
+
 <br>
 
-<img src="https://github.com/immorrtalz/BordersOnXaeroMap/raw/neoforge_1.21.1/promo/screenshots/1.png" alt="World map view"/>
+<img src="https://github.com/immorrtalz/BordersOnXaeroMap/raw/promo/screenshots/1.jpg" alt="World map view"/>
+
+<br>
 
 ## ✨ Features
 - Integration with the **[Xaero's World Map](https://modrinth.com/mod/xaeros-world-map)**
 - Toggle all zones visibility (locally)
 - **Draw mode:** activate from a toolbar on the right. Click and hold LMB to start drawing a zone. Expand an existing zone by starting drawing from inside a zone. Starting on an empty area will create a new zone. RMB erases zones
 - **Double-click a zone to edit** its name, *privacy (soon)*, *shape type (soon)* and colors. You can also delete a zone from that menu. Works when not in the **Draw mode**
-- **Zone ownership:** each player can only interact with zones they own (zones created by them), unless a zone is *public (soon)*.
+- **Zone ownership:** each player can only interact with zones they own (zones created by them) and public zones. Once a zone becomes public, it cannot become private again
 - Multiplayer support
-- ***[Planned]*** Private, public and local zones
 - ***[Planned]*** Vector-shaped zones
 - ***[Planned]*** Ability to merge zones
 

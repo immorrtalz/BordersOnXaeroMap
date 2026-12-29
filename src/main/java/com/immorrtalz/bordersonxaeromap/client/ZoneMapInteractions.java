@@ -74,6 +74,8 @@ public class ZoneMapInteractions
 			return;
 		}
 
+		if (eventButton != LMB) return;
+
 		final Zone zoneUnderMouse = ZoneMapRenderer.getZoneAtPoint(mouseX, mouseY);
 		final long nowClickTime = Util.getMillis();
 

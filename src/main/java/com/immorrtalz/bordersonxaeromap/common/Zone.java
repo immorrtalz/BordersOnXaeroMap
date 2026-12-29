@@ -160,6 +160,6 @@ public class Zone
 
 	public Zone copy() { return new Zone(id, dimension, name, ownerUuid, shapeType, privacyType, borderColor, fillColor, new HashSet<>(chunkIds)); }
 	
-	public boolean isOwner(UUID playerUuid) { return ownerUuid == null || playerUuid.equals(ownerUuid); }
+	public boolean isOwner(UUID playerUuid) { return privacyType == ZonePrivacyType.PUBLIC || ownerUuid == null || playerUuid.equals(ownerUuid); }
 	public boolean isOwner() { return isOwner(ModClient.getPlayerUuid()); }
 }

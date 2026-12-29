@@ -7,6 +7,8 @@
 	"borders_on_xaero_map.delete": "Delete",
 	"borders_on_xaero_map.delete_zone": "Delete zone",
 	"borders_on_xaero_map.delete_zone_question": "Are you sure you want to delete this zone?",
+	"borders_on_xaero_map.make_zone_public": "Make zone public",
+	"borders_on_xaero_map.make_zone_public_question": "Are you sure you want to make this zone public? It will not be able to become private again.",
 	"borders_on_xaero_map.this_action_cannot_be_undone": "This action cannot be undone.",
 	"borders_on_xaero_map.chunks": "chunks",
 	"borders_on_xaero_map.OK": "OK",

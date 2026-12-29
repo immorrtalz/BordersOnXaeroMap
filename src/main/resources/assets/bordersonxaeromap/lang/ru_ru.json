@@ -7,6 +7,8 @@
 	"borders_on_xaero_map.delete": "Удалить",
 	"borders_on_xaero_map.delete_zone": "Удалить зону",
 	"borders_on_xaero_map.delete_zone_question": "Вы уверены, что хотите удалить эту зону?",
+	"borders_on_xaero_map.make_zone_public": "Сделать зону публичной",
+	"borders_on_xaero_map.make_zone_public_question": "Вы уверены, что хотите сделать эту зону публичной? После этого она не сможет снова стать приватной.",
 	"borders_on_xaero_map.this_action_cannot_be_undone": "Это действие нельзя будет отменить.",
 	"borders_on_xaero_map.chunks": "чанков",
 	"borders_on_xaero_map.OK": "ОК",
@@ -27,7 +29,7 @@
 	"borders_on_xaero_map.toolbar_button.draw_mode_on": "Режим рисования: ВКЛ.",
 	"borders_on_xaero_map.toolbar_button.draw_mode_off": "Режим рисования: ВЫКЛ.",
 
-	"borders_on_xaero_map.toolbar_button.create_zone": "Create a new zone",
+	"borders_on_xaero_map.toolbar_button.create_zone": "Создать новую зону",
 	"borders_on_xaero_map.toolbar_button.delete": "Удалить зону",
 
 	"borders_on_xaero_map.actionbar.zone_created": "Зона \"%s\" создана.",
