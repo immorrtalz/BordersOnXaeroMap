@@ -11,7 +11,7 @@
 A simple addon for the [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map), which adds *vector- (soon)* and chunk-based zones everyone could see on the map.
 
 > ### IMPORTANT
-> The mod is currently in **alpha**, so expect bugs and possibly crashes. Not everything is implemented yet - such things are marked with "*(soon)*".\
+> The mod is currently in **alpha**, so expect bugs and possibly crashes. Not everything is implemented yet - some things are marked with "*(soon)*".\
 > Don't expect support for other Minecraft versions and mod loaders until it is somewhat finished for `1.21.1 NeoForge`. Feel free to ask for other MC versions and mod loaders on [GitHub](#-contacts) though - iI'll see where the mod is needed and give priority to that first.
 
 > ### Effect on removal
